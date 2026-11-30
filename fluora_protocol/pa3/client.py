@@ -80,6 +80,9 @@ class Pa3Client:
         self.max_retransmit = max_retransmit
         self._socket: socket.socket | None = None
         self._seen: set[tuple[str, int, int]] = set()
+        # One socket is shared by polling and writes; concurrent sock_recv calls
+        # would steal each other's datagrams, so exchanges run one at a time.
+        self._lock = asyncio.Lock()
 
     async def __aenter__(self) -> Pa3Client:
         self._ensure_socket()
@@ -306,6 +309,12 @@ class Pa3Client:
         return await self.get_json_body("/domain", body)
 
     async def _exchange(
+        self, request: CoapMessage, *, timeout: float | None = None
+    ) -> Pa3Response:
+        async with self._lock:
+            return await self._exchange_locked(request, timeout=timeout)
+
+    async def _exchange_locked(
         self, request: CoapMessage, *, timeout: float | None = None
     ) -> Pa3Response:
         loop = asyncio.get_running_loop()
