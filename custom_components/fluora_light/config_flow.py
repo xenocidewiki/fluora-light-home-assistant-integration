@@ -36,7 +36,10 @@ class FluoraConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         self._discovered: dict[str, dict[str, str]] = {}
 
     async def _async_discover_legacy(self) -> list[dict[str, str]]:
-        from libpixelair import DiscoveryService, UDPListener
+        try:
+            from libpixelair import DiscoveryService, UDPListener
+        except ImportError:
+            return []
 
         listener = UDPListener()
         try:
@@ -160,7 +163,10 @@ class FluoraConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             client.close()
 
     async def _async_probe_legacy(self, host: str) -> dict[str, str] | None:
-        from libpixelair import DiscoveryService, UDPListener
+        try:
+            from libpixelair import DiscoveryService, UDPListener
+        except ImportError:
+            return None
 
         listener = UDPListener()
         try:
