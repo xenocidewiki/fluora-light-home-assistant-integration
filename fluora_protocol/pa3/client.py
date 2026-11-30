@@ -63,6 +63,10 @@ class Pa3ProtocolError(RuntimeError):
     """A PA3 endpoint returned a non-successful CoAP response."""
 
 
+class Pa3SeparateResponseLost(TimeoutError):
+    """A request was acknowledged empty but its separate response never came."""
+
+
 class Pa3Client:
     """Small CoAP client with retransmission, correlation, ACK, and Observe."""
 
@@ -73,11 +77,13 @@ class Pa3Client:
         *,
         ack_timeout: float = 2.0,
         max_retransmit: int = 4,
+        max_block_restarts: int = 2,
     ) -> None:
         self.host = host
         self.port = port
         self.ack_timeout = ack_timeout
         self.max_retransmit = max_retransmit
+        self.max_block_restarts = max_block_restarts
         self._socket: socket.socket | None = None
         self._seen: set[tuple[str, int, int]] = set()
 
@@ -120,6 +126,7 @@ class Pa3Client:
         payload = json.dumps(body, separators=(",", ":")).encode()
         chunks: list[bytes] = []
         block_number = 0
+        restarts = 0
         last_response: Pa3Response | None = None
         while True:
             block_value = (block_number << 4) | block_size_exponent
@@ -133,7 +140,18 @@ class Pa3Client:
                 )),),
                 payload=payload,
             )
-            response = await self._exchange(request)
+            try:
+                response = await self._exchange(request)
+            except Pa3SeparateResponseLost:
+                # The device drops its blockwise state when another request
+                # (e.g. an Observe registration) lands mid-transfer, then only
+                # empty-ACKs later blocks. Starting over from block 0 works.
+                if restarts >= self.max_block_restarts:
+                    raise
+                restarts += 1
+                chunks.clear()
+                block_number = 0
+                continue
             chunks.append(response.message.payload)
             last_response = response
             block = response.message.first_option(OPTION_BLOCK2)
@@ -316,6 +334,7 @@ class Pa3Client:
         for attempt in range(attempts):
             sock.send(wire)
             deadline = loop.time() + retransmit_timeout
+            acknowledged = False
             while (remaining := deadline - loop.time()) > 0:
                 try:
                     raw = await asyncio.wait_for(loop.sock_recv(sock, 65535), remaining)
@@ -323,11 +342,23 @@ class Pa3Client:
                 except (TimeoutError, asyncio.TimeoutError):
                     break
                 message = decode(raw)
+                if (
+                    message.msg_type == MessageType.ACK
+                    and message.code == 0
+                    and message.message_id == request.message_id
+                ):
+                    acknowledged = True
+                    continue
                 if message.token != request.token:
                     continue
                 if message.msg_type == MessageType.CON:
                     sock.send(encode(make_empty_ack(message.message_id)))
                 return Pa3Response(message, raw, peer)
+            if acknowledged:
+                # RFC 7252 5.2.2: an acknowledged request is not retransmitted.
+                raise Pa3SeparateResponseLost(
+                    f"{self.host}:{self.port} acknowledged the request but sent no response"
+                )
             retransmit_timeout *= 2
         raise TimeoutError(
             f"no response from {self.host}:{self.port} after {attempts} attempt(s)"
