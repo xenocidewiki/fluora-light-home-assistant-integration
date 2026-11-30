@@ -196,28 +196,30 @@ class Pa3Client:
             )
         return response
 
-    async def set_power(self, enabled: bool, *, allow_write: bool = False) -> Pa3Response:
-        state = await self.get_state()
+    async def set_power(
+        self, enabled: bool, *, allow_write: bool = False, state: Pa3State | None = None
+    ) -> Pa3Response:
+        state = state or await self.get_state()
         return await self.update_parameter(state.power, enabled, allow_write=allow_write)
 
     async def set_brightness(
-        self, value: float, *, allow_write: bool = False
+        self, value: float, *, allow_write: bool = False, state: Pa3State | None = None
     ) -> Pa3Response:
         if not 0.0 <= value <= 1.0:
             raise ValueError("brightness must be between 0.0 and 1.0")
-        state = await self.get_state()
+        state = state or await self.get_state()
         return await self.update_parameter(
             state.brightness, value, allow_write=allow_write
         )
 
     async def set_hs_color(
-        self, hue: float, saturation: float, *, allow_write: bool = False
+        self, hue: float, saturation: float, *, allow_write: bool = False, state: Pa3State | None = None
     ) -> tuple[Pa3Response, ...]:
         if not 0.0 <= hue <= 360.0:
             raise ValueError("hue must be between 0 and 360 degrees")
         if not 0.0 <= saturation <= 100.0:
             raise ValueError("saturation must be between 0 and 100 percent")
-        state = await self.get_state()
+        state = state or await self.get_state()
         if state.hue is None or state.saturation is None:
             raise RuntimeError("manual color routes are absent from the snapshot")
         responses: list[Pa3Response] = []
@@ -237,11 +239,11 @@ class Pa3Client:
         return tuple(responses)
 
     async def set_effect(
-        self, effect: str, *, allow_write: bool = False
+        self, effect: str, *, allow_write: bool = False, state: Pa3State | None = None
     ) -> tuple[Pa3Response, ...]:
         """Select Auto, a scene, or a zero-based manual animation."""
 
-        state = await self.get_state()
+        state = state or await self.get_state()
         responses: list[Pa3Response] = []
         if effect == "Auto":
             return (
