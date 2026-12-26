@@ -28,9 +28,9 @@ def test_home_assistant_api_and_write_regressions() -> None:
     assert 'observer.observe("/deltas")' in setup
     assert "async_forward_entry_setups" in setup
     assert "_attr_supported_color_modes = {ColorMode.HS}" in light
-    assert "set_power(False, allow_write=True)" in light
+    assert "self._write(self._entry.runtime_data.client.set_power, False)" in light
     assert "return LightEntityFeature.EFFECT" in light
-    assert "await client.set_effect(effect, allow_write=True)" in light
+    assert "await self._write(client.set_effect, effect)" in light
     assert "changes.update(mode=2" in light
     assert "discover_with_info" in flow
     assert "discover_pa3" in flow

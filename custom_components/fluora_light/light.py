@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Awaitable, Callable
 from dataclasses import replace
 from typing import Any
 
@@ -19,6 +20,7 @@ from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from . import FluoraConfigEntry, Pa3Coordinator
 from .const import CONF_PROTOCOL, DOMAIN, PROTOCOL_PA3
+from .fluora_protocol.pa3.client import Pa3ProtocolError
 
 
 async def async_setup_entry(
@@ -132,21 +134,33 @@ class Pa3Light(CoordinatorEntity[Pa3Coordinator], LightEntity):
         }
         self.coordinator.async_set_updated_data(replace(state, **parameter_changes))
 
+    async def _write(self, method: Callable[..., Awaitable[Any]], *args: Any) -> None:
+        """Write using the polled snapshot's parameter IDs.
+
+        Fetching a fresh snapshot before every write costs several Block2
+        round trips; only do that when the cached IDs are rejected.
+        """
+
+        try:
+            await method(*args, allow_write=True, state=self.coordinator.data)
+        except (Pa3ProtocolError, TimeoutError):
+            await method(*args, allow_write=True)
+
     async def async_turn_on(self, **kwargs: Any) -> None:
         client = self._entry.runtime_data.client
-        await client.set_power(True, allow_write=True)
+        await self._write(client.set_power, True)
         changes: dict[str, Any] = {"power": True}
         if ATTR_BRIGHTNESS in kwargs:
             value = kwargs[ATTR_BRIGHTNESS] / 255
-            await client.set_brightness(value, allow_write=True)
+            await self._write(client.set_brightness, value)
             changes["brightness"] = value
         if ATTR_HS_COLOR in kwargs:
             hue, saturation = kwargs[ATTR_HS_COLOR]
-            await client.set_hs_color(hue, saturation, allow_write=True)
+            await self._write(client.set_hs_color, hue, saturation)
             changes.update(mode=2, hue=hue / 360, saturation=saturation / 100)
         if ATTR_EFFECT in kwargs:
             effect = kwargs[ATTR_EFFECT]
-            await client.set_effect(effect, allow_write=True)
+            await self._write(client.set_effect, effect)
             if effect == "Auto":
                 changes["mode"] = 0
             elif effect.startswith("Scene: "):
@@ -170,7 +184,7 @@ class Pa3Light(CoordinatorEntity[Pa3Coordinator], LightEntity):
             )
 
     async def async_turn_off(self, **kwargs: Any) -> None:
-        await self._entry.runtime_data.client.set_power(False, allow_write=True)
+        await self._write(self._entry.runtime_data.client.set_power, False)
         self._optimistic_update(power=False)
 
 
