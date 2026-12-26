@@ -1,6 +1,6 @@
 from copy import deepcopy
 
-from fluora_protocol.pa3.models import Pa3State
+from fluora_protocol.pa3.models import Effect, Pa3State
 
 from tests.test_fake_server import SNAPSHOT
 
@@ -29,3 +29,21 @@ def test_snapshot_projection() -> None:
     assert state.manual_animation_index.identifier == "animation-id"
     assert next(effect.index for effect in state.effects if effect.label == "Mirage") == 2
     assert state.scenes == ("Party", "Chill")
+
+
+def test_snapshot_with_missing_animation_metadata() -> None:
+    snapshot = deepcopy(SNAPSHOT)
+    snapshot["payload"]["animations"] = [
+        {"label": "Twinkle"},
+        {"label": "Leaf Swirl", "is_audio": True, "occasion": 3},
+        {"label": "Mirage", "category": "fluora"},
+    ]
+
+    state = Pa3State.from_snapshot(snapshot)
+
+    assert state.effects == (
+        Effect(0, "Twinkle", "", False, 0),
+        Effect(1, "Leaf Swirl", "", True, 3),
+        Effect(2, "Mirage", "fluora", False, 0),
+    )
+    assert state.current_effect == "Mirage"

@@ -87,9 +87,9 @@ class Pa3State:
                 Effect(
                     index=index,
                     label=str(item["label"]),
-                    category=str(item["category"]),
-                    is_audio=bool(item["is_audio"]),
-                    occasion=int(item["occasion"]),
+                    category=str(item.get("category", "")),
+                    is_audio=bool(item.get("is_audio", False)),
+                    occasion=int(item.get("occasion", 0)),
                 )
                 for index, item in enumerate(animations)
             ),
