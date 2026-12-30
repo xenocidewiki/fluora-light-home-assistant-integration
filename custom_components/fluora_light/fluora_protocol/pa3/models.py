@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any
 
 
@@ -45,6 +45,7 @@ class Pa3State:
     effects: tuple[Effect, ...]
     scenes: tuple[str, ...]
     raw: dict[str, Any]
+    animation_parameters: dict[str, Parameter] = field(default_factory=dict)
 
     @classmethod
     def from_snapshot(cls, snapshot: dict[str, Any]) -> Pa3State:
@@ -95,6 +96,11 @@ class Pa3State:
             ),
             scenes=tuple(str(item["label"]) for item in engine.get("scenes", [])),
             raw=snapshot,
+            animation_parameters={
+                str(item["l"]): Parameter.from_wire(item)
+                for item in payload.get("dashboard", {}).get("parameters", [])
+                if {"i", "l", "t", "v"} <= item.keys()
+            },
         )
 
     @property

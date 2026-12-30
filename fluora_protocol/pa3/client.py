@@ -310,6 +310,24 @@ class Pa3Client:
         )
         return tuple(responses)
 
+    async def set_animation_parameter(
+        self,
+        label: str,
+        value: float,
+        *,
+        allow_write: bool = False,
+        state: Pa3State | None = None,
+    ) -> Pa3Response:
+        """Set a 0.0-1.0 setting of the loaded animation, such as "color"."""
+
+        if not 0.0 <= value <= 1.0:
+            raise ValueError(f"{label} must be between 0.0 and 1.0")
+        state = state or await self.get_state()
+        parameter = state.animation_parameters.get(label)
+        if parameter is None:
+            raise ValueError(f"the loaded animation has no {label} setting")
+        return await self.update_parameter(parameter, value, allow_write=allow_write)
+
     async def get_domain(
         self, domain: str, request_id: int | None = None
     ) -> Pa3Response:

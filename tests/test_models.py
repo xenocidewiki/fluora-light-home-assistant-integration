@@ -1,6 +1,6 @@
 from copy import deepcopy
 
-from fluora_protocol.pa3.models import Effect, Pa3State
+from fluora_protocol.pa3.models import Effect, Pa3State, Parameter
 
 from tests.test_fake_server import SNAPSHOT
 
@@ -47,3 +47,20 @@ def test_snapshot_with_missing_animation_metadata() -> None:
         Effect(2, "Mirage", "fluora", False, 0),
     )
     assert state.current_effect == "Mirage"
+
+
+def test_animation_parameters_are_keyed_by_label() -> None:
+    snapshot = deepcopy(SNAPSHOT)
+    assert Pa3State.from_snapshot(snapshot).animation_parameters == {}
+
+    snapshot["payload"]["dashboard"] = {
+        "parameters": [
+            {"i": "density-id", "l": "density", "t": "float", "v": 0.1382},
+            {"i": "color-id", "l": "color", "t": "float", "v": 0.2652},
+            {"i": "no-label-id", "t": "float", "v": 0.5},
+        ]
+    }
+    assert Pa3State.from_snapshot(snapshot).animation_parameters == {
+        "density": Parameter("density-id", "float", 0.1382),
+        "color": Parameter("color-id", "float", 0.2652),
+    }

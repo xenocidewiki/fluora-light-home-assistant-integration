@@ -182,6 +182,12 @@ class Pa3Light(CoordinatorEntity[Pa3Coordinator], LightEntity):
             self.coordinator.async_set_updated_data(
                 replace(self.coordinator.data, active_animation=active_animation)
             )
+        if ATTR_EFFECT in kwargs and self.coordinator.data is not None:
+            # These belong to the previous animation; the refresh loads the new ones.
+            self.coordinator.async_set_updated_data(
+                replace(self.coordinator.data, animation_parameters={})
+            )
+            await self.coordinator.async_request_refresh()
 
     async def async_turn_off(self, **kwargs: Any) -> None:
         await self._write(self._entry.runtime_data.client.set_power, False)
