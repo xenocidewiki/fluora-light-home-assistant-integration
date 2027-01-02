@@ -152,6 +152,12 @@ differ when the engine is in another mode; in the captured snapshot
 `engine.mode.v` is 1 (Scene), so the apparent manual value 1 versus dashboard
 value 2 is not an index-mapping contradiction.
 
+`dashboard.parameters` lists the settings of the loaded animation as
+descriptors with an extra label `l`. The set differs per animation: Twinkle has
+`density`, `attack`, `decay`, and `color`, while Rainbow Bloom has `speed`,
+`size`, and `bloom`. They are written through `/parameter` like any other
+descriptor. **Device-verified on firmware 3.13.4 (`color` writes only).**
+
 PA3 effect writes are exposed for explicit physical testing. The client
 switches to Manual mode before animation selection and conservatively uses
 the same 500 ms transition interval observed in the APK's scene switch path

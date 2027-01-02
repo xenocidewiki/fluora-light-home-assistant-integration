@@ -29,6 +29,11 @@ testing. HS color selection automatically enters Manual mode. Home Assistant
 updates successful writes immediately while Observe and polling confirm the
 authoritative device state.
 
+PA3 devices also get a **Color variety** number entity (0–100%). Low values
+keep an animation close to the selected color and high values spread it across
+more hues. Only some animations have this setting, Twinkle for example, so the
+entity is unavailable while any other animation is loaded.
+
 ## Home Assistant
 
 Copy `custom_components/fluora_light` into the Home Assistant configuration
